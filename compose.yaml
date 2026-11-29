@@ -56,7 +56,7 @@ services:
       - lake-data:/data
 
   rustfs:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.0.6           # version épinglée (testée sur un clone neuf le 27/11/2026)
     ports:
       - "9000:9000"   # API S3
       - "9001:9001"   # Console web -> http://localhost:9001
@@ -92,7 +92,7 @@ services:
 
   # --- Console web PostgreSQL : voir les tables, lancer du SQL --------------
   adminer:
-    image: adminer:latest
+    image: adminer:6.3.1                 # version épinglée
     ports:
       - "8080:8080"   # -> http://localhost:8080  (Système PostgreSQL, serveur postgres, cours / cours, base vols)
     environment:
@@ -119,7 +119,7 @@ services:
   # --- Serveur SPARQL (profil « semantique ») -------------------------------
   fuseki:
     profiles: ["semantique"]
-    image: secoresearch/fuseki:latest
+    image: secoresearch/fuseki:6.3.0     # version épinglée
     ports:
       - "3030:3030"   # -> http://localhost:3030  (admin / mot de passe du .env)
     environment:

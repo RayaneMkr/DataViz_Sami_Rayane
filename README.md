@@ -127,11 +127,11 @@ Dans JupyterLab, ouvrir `work/notebooks/`, puis pour chaque notebook : *Run → 
 
 | Notebook | Durée | Produit |
 |---|---|---|
-| `01_bronze` | ~3 min 30 | `bronze/vols`, `bronze/aeroports` |
+| `01_bronze` | 2 à 4 min | `bronze/vols`, `bronze/aeroports` |
 | `02_silver` | ~1 min | `silver/vols`, `rejets`, `aeroports`, `compagnies` |
 | `03_gold` | < 1 min | tables `gold_*` (dashboard) et `sem_*` (graphe) dans PostgreSQL |
-| `04_semantique` | — | `ontologie/graphe_vols.ttl`, chargé dans Fuseki |
-| `05_exploration` | — | graphiques et avant / après |
+| `04_semantique` | ~5 s | `ontologie/graphe_vols.ttl`, chargé dans Fuseki |
+| `05_exploration` | ~5 s | graphiques et avant / après |
 
 Le premier démarrage de Spark télécharge les jars Delta, S3 et JDBC (environ 1,5 Go), ce qui prend quelques minutes ; ils sont ensuite gardés dans un volume Docker. **Un seul notebook Spark ouvert à la fois** : à deux sessions, on dépasse 8 Go (voir la section 6.4).
 
