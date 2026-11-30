@@ -163,7 +163,7 @@ data/raw/ (CSV)  ──01_bronze──►  bronze/  ──02_silver──►  si
 | Fichiers source | `data/raw/` (non versionné) | 12 CSV `bts_2024_MM.csv`, `airports.csv` | Téléchargés par `scripts/telecharger_donnees.sh` |
 | Bronze | `s3a://datalake/bronze/` | `vols` (7 079 061 lignes), `aeroports` (86 387) | Copie brute, toutes colonnes en texte |
 | Silver | `s3a://datalake/silver/` | `vols` (7 078 487), `rejets` (574), `aeroports` (348), `compagnies` (15) | Données typées, nettoyées, référentiels |
-| Gold | `s3a://datalake/gold/` + PostgreSQL | 5 tables `gold_*` | Une question métier = une table |
+| Gold | `s3a://datalake/gold/` + PostgreSQL | 5 tables `gold_*`, 4 tables `sem_*` | `gold_*` : une question métier = une table ; `sem_*` : échantillon pour le graphe RDF |
 
 Consoles : RustFS sur http://localhost:9001 (`rustfsadmin` / `rustfsadmin`), Adminer sur http://localhost:8080 (système PostgreSQL, serveur `postgres`, `cours` / `cours`, base `vols`).
 
@@ -236,15 +236,21 @@ FROM gold_ponctualite_mensuelle WHERE compagnie_code IN ('AA', 'DL');
 
 **Contrôles du notebook.** Chaque table gold totalise les 7 078 487 vols du silver. Les parts des causes font 100 % à 0,02 point près, à cause des arrondis. Aucune compagnie n'est sans nom, aucun aéroport sans coordonnées, aucune route sans score.
 
+**Échantillon pour le graphe sémantique.** Un graphe RDF ne peut pas contenir 7 millions de vols. La section 9 du notebook prépare donc quatre petites tables, écrites dans `gold/sem_*` et dans PostgreSQL. `04_semantique` les lit avec `lire()`, sans session Spark.
+
+| Table PostgreSQL | Contenu | Lignes |
+|---|---|---:|
+| `sem_aeroports` | référentiel silver + départs, part des départs nationaux, `est_hub` | 348 |
+| `sem_compagnies` | code et nom | 15 |
+| `sem_routes` | les 50 routes au plus fort `score_priorite` | 50 |
+| `sem_vols` | 10 vols par route prioritaire, avec retards, annulation, déroutement et minutes par cause | 500 |
+
+- **Hub** : un aéroport qui assure au moins 1 % des départs nationaux, soit 30 aéroports. C'est le seuil des *large hubs* de la FAA, défini sur les passagers ; il est appliqué ici aux vols, faute de données passagers.
+- **Échantillon reproductible** : sur chaque route, on garde les 10 vols dont l'identifiant a le plus petit hachage (`xxhash64`). Contrairement à `rand()`, ce tirage ne dépend pas du découpage en partitions : le graphe ne change pas d'une exécution à l'autre.
+
 ### 6.4 Exécution et mémoire
 
-| Notebook | Durée | Produit |
-|---|---|---|
-| `01_bronze` | ~3 min 30 | `bronze/vols`, `bronze/aeroports` |
-| `02_silver` | ~1 min | `silver/vols`, `rejets`, `aeroports`, `compagnies` |
-| `03_gold` | ~35 s | 5 tables `gold_*` dans le data lake et PostgreSQL |
-
-Ces durées ont été mesurées sur un Mac avec 8 Go alloués à Docker. Le premier démarrage de Spark télécharge en plus les jars Delta, S3 et JDBC (environ 1,5 Go). Ils sont gardés dans le volume Docker `ivy-cache`, monté sur `~/.ivy2.5.2`, le dossier qu'utilise Spark 4 : les démarrages suivants prennent quelques secondes, même après recréation du conteneur.
+Les durées des notebooks sont dans la section 4. Elles ont été mesurées sur un Mac avec 8 Go alloués à Docker. Le premier démarrage de Spark télécharge en plus les jars Delta, S3 et JDBC (environ 1,5 Go). Ils sont gardés dans le volume Docker `ivy-cache`, monté sur `~/.ivy2.5.2`, le dossier qu'utilise Spark 4 : les démarrages suivants prennent quelques secondes, même après recréation du conteneur.
 
 - **Un seul notebook Spark ouvert à la fois.** Chaque noyau garde sa session Spark (2 à 5 Go) : à deux, on dépasse 8 Go et Linux arrête Spark (`Py4JNetworkError` / `Connection refused`). Pour fermer vraiment un notebook : *File → Close and Shut Down Notebook*, car fermer l'onglet ne suffit pas.
 - **Pas de `spark.createDataFrame(liste)`** pour les petites tables de correspondance : il démarre un worker Python d'environ 360 Mo par cœur. On utilise `F.create_map(...)` à la place.
